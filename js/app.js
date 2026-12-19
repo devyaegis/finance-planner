@@ -111,12 +111,35 @@
   /* ---------- views ---------- */
   const V = {};
 
+  // Blank sheet: three steps to a plan, instead of figures computed from zeros.
+  function setupSteps(ctx) {
+    const st = S.state;
+    const steps = [
+      [ctx.cur.tax.takeHome > 0, 'Add your pay', couple() ? 'Both names and monthly salaries. Tax, SSS, PhilHealth and Pag-IBIG are worked out for you.' : 'Your monthly salary. Tax, SSS, PhilHealth and Pag-IBIG are worked out for you.', '#income', 'Income & tax'],
+      [(st.expenses || []).some(e => +e.monthly > 0), 'List what you spend', 'Rent, bills, groceries, family support. Mark what you would never cut.', '#budget', 'Budget'],
+      [(st.accounts || []).length > 0, 'Add what you have', 'Savings, e-wallets, investments and any debt, so the plan knows where you start.', '#accounts', 'Accounts']
+    ];
+    const next = steps.findIndex(s => !s[0]);
+    return { done: next === -1, html: `<ol class="setup-steps">${steps.map(([ok, title, detail, href, page], i) => `<li class="${ok ? 'ok' : ''}">
+      <span class="step-n" aria-hidden="true">${ok ? '✓' : i + 1}</span><h3>${title}${ok ? '<span class="sr-only"> (done)</span>' : ''}</h3><p>${detail}</p>
+      <a class="btn${i === next ? ' primary' : ''}" href="${href}">${ok ? `Edit ${page}` : `Open ${page}`}</a></li>`).join('')}</ol>` };
+  }
+
   V.overview = {
-    render() {
+    render(ctx) {
       const ex = S.state.isExample;
+      const setup = setupSteps(ctx);
+      if (!ex && !(ctx.cur.tax.takeHome > 0)) {
+        return `<div class="page-head"><span class="eyebrow">${esc(FP.RULES[J()].taxYearLabel)}</span><h1>Three steps to your plan</h1>
+            <p>Surplus works out where your pay goes, then sends what's spare to the most useful place first, without touching the life you ${couple() ? 'share' : 'have'}. It takes about ten minutes. Everything stays in this browser.</p></div>
+          ${setup.html}
+          <div class="banner"><p>Want to look around first? Load example numbers and switch back to a blank sheet any time.</p>
+            <div class="actions"><button data-action="load-ph">Couple example</button><button data-action="load-ph-single">Single example</button></div></div>`;
+      }
       return `
         ${ex ? `<div class="banner"><p><strong>These are example numbers for a couple, Alex and Sam, in Metro Manila.</strong> Replace them in Income &amp; tax, Budget and Accounts, or start from a blank sheet. Planning alone? Untick \"Plan as a couple\" on Income &amp; tax.</p>
           <div class="actions"><button data-action="blank" class="primary">Start blank</button><button data-action="load-ph">Couple example</button><button data-action="load-ph-single">Single example</button></div></div>` : ''}
+        ${!ex && !setup.done ? `<section class="stack" aria-label="Finish setting up"><h2>Finish setting up</h2>${setup.html}</section>` : ''}
         ${slot('hero', 'hero', 'section')}
         ${slot('kpis', 'kpis')}
         <div class="card"><div class="card-head"><h2>Where your pay goes each year</h2><p>Today versus with the plan</p></div>
@@ -210,14 +233,14 @@
   function flowRows(plan, cur) {
     const sp = cur.spend;
     const series = [
-      { name: J() === 'PH' ? 'Tax and PhilHealth' : 'Tax', color: '--s1', data: [cur.tax.totalTax + (cur.tax.otherPayroll || 0), plan.taxPlan.totalTax + (plan.taxPlan.otherPayroll || 0)] },
+      { name: J() === 'PH' ? 'Tax and PhilHealth' : 'Tax', color: '--s6', data: [cur.tax.totalTax + (cur.tax.otherPayroll || 0), plan.taxPlan.totalTax + (plan.taxPlan.otherPayroll || 0)] },
       { name: 'Essentials', color: '--s2', data: [sp.essential, sp.essential] },
       { name: 'Lifestyle', color: '--s3', data: [sp.lifestyle, sp.lifestyle] },
-      { name: 'Flexible', color: '--s4', data: [sp.flexible, sp.flexible - plan.spend.trimmed] },
-      { name: J() === 'SG' ? 'Saving, investing, CPF' : J() === 'PH' ? 'Saving, investing, SSS, Pag-IBIG' : 'Saving and investing', color: '--s5', data: [
+      { name: 'Flexible', color: '--s7', data: [sp.flexible, sp.flexible - plan.spend.trimmed] },
+      { name: J() === 'SG' ? 'Saving, investing, CPF' : J() === 'PH' ? 'Saving, investing, SSS, Pag-IBIG' : 'Saving and investing', color: '--s1', data: [
         cur.tax.mandatorySavings + cur.tax.voluntaryTotal + cur.investing + cur.debtPaydown,
         plan.taxPlan.mandatorySavings + planInvested(plan)] },
-      { name: 'Left over', color: '--s7', data: [Math.max(0, cur.leftover), plan.buffer] }
+      { name: 'Left over', color: '--s4', data: [Math.max(0, cur.leftover), plan.buffer] }
     ];
     return { labels: ['Today', 'With plan'], series };
   }
@@ -470,7 +493,7 @@
       summary({ plan }) {
         const sp = plan.spend;
         const total = sp.total || 1;
-        const seg = [['essential', '--s2'], ['lifestyle', '--s3'], ['flexible', '--s4']];
+        const seg = [['essential', '--s2'], ['lifestyle', '--s3'], ['flexible', '--s7']];
         return `<div class="card-head"><h2>${pm(sp.total)} a month</h2><p>${m(sp.total)} a year</p></div>
           <div class="bar3" role="img" aria-label="Spending split">${seg.map(([k, c]) => `<span style="flex:${sp[k] / total};background:var(${c})"></span>`).join('')}</div>
           <div class="table-wrap"><table><thead><tr><th>Type</th><th class="n">Per month</th><th class="n">Share</th><th class="n">Plan trims</th></tr></thead><tbody>
@@ -632,7 +655,8 @@
         <div class="stack"><h2>Tax moves for ${j === 'US' ? 'the US' : FP.RULES[j].label}</h2>${slot('tips', 'tips')}</div>`;
     },
     slots: {
-      steps({ plan }) {
+      steps({ plan, cur }) {
+        if (!(cur.tax.takeHome > 0)) return `<p class="empty-chart">No plan yet. Add your pay on <a href="#income">Income &amp; tax</a> and your spending on <a href="#budget">Budget</a>, and the steps appear here in priority order.</p>`;
         if (plan.deficit > 0) return `<p>Spending is ${pm(plan.deficit)} a month above take-home pay, so nothing is left to allocate. Raise the trim, move items to Flexible, or revisit essentials.</p>`;
         const rows = plan.steps.map(s => `<tr class="${s.skipped ? 'skipped' : ''}"><td><strong>${esc(s.title)}</strong>${s.employerMatch ? `<div class="small delta-good">+${m(s.employerMatch)} from your employer</div>` : ''}</td>
           <td class="n">${s.skipped ? '–' : m(s.perMonth != null ? s.perMonth : s.amount / 12)}</td><td class="n">${s.skipped ? '–' : m(s.amount)}</td>
@@ -1116,27 +1140,29 @@
         .filter((id, i, a) => a.indexOf(id) === i && S.state.expenses.some(e => e.id === id)).slice(0, 8);
       return `
         <div class="page-head"><span class="eyebrow">${esc(fmtMonth(sm.month))} · ${sm.daysLeft} days left</span><h1>Spend</h1>
-          <p>Log spending in a few keystrokes or snap a receipt. Each entry counts against the plan's monthly target for that budget item, so you can see where you stand before the month ends.</p></div>
-        ${slot('month', 'kpis')}
+          <p>Log spending in a few keystrokes or snap a receipt. Each entry counts against that budget item's monthly target.</p></div>
+        <div class="grid g-side">
+            <form class="card log-card" id="quick" autocomplete="off"><div class="card-head"><h2>Log spending</h2><p>Enter to save</p></div>
+            <div class="quick-row"><label class="sr-only" for="q-text">What did you spend?</label>
+              <input id="q-text" class="quick-input" placeholder="12.50 grab home · fairprice 84 · 45 dinner yesterday" enterkeyhint="done">
+              <button type="submit" class="primary">Add</button></div>
+            <div id="q-preview" class="q-preview small muted">Type an amount and a word or two. ${couple() ? `Add a name (“@${esc(N(1))}”) to log for them.` : ''}</div>
+            <div class="chips" role="group" aria-label="Budget items">${chipIds.map(id => `<button type="button" class="chip-btn${S.qCategory === id ? ' on' : ''}" data-action="q-chip" data-id="${id}">${esc(itemName(id))}</button>`).join('')}</div>
+            <div class="actions">
+              ${couple() ? `<div class="seg" role="radiogroup" aria-label="Paid by">${[0, 1].map(i => `<label><input type="radio" name="q-by" value="${i ? 'b' : 'a'}" ${getBy() === (i ? 'b' : 'a') ? 'checked' : ''}><span>${esc(N(i))}</span></label>`).join('')}</div>` : ''}
+              <label class="btn scan-btn" for="r-file" tabindex="0" role="button" data-keyclick="r-file">Scan receipt</label>
+              <input id="r-file" type="file" accept="image/*" capture="environment" hidden>
+            </div>
+            <div id="r-panel" hidden></div>
+          </form>
+          <section class="stack" aria-label="This month">${slot('month', 'kpis')}</section>
+        </div>
         <div class="card"><div class="card-head"><h2>Day by day</h2>
             <div class="seg small-seg" role="group" aria-label="Which month">${[[0, 'This month'], [1, 'Last month']].map(([k, l]) => `<button type="button" data-action="days-month" data-k="${k}" class="${(S.daysBack || 0) === k ? 'on' : ''}" aria-pressed="${(S.daysBack || 0) === k}">${l}</button>`).join('')}</div></div>
           ${slot('daysNote')}
           <div class="chart-box"><canvas id="ch-days" aria-label="Spending per day, by type, with the daily budget and running total"></canvas></div></div>
         <div class="grid g-side">
           <div class="stack">
-            <form class="card" id="quick" autocomplete="off"><div class="card-head"><h2>Log spending</h2><p>Enter to save</p></div>
-              <div class="quick-row"><label class="sr-only" for="q-text">What did you spend?</label>
-                <input id="q-text" class="quick-input" placeholder="12.50 grab home · fairprice 84 · 45 dinner yesterday" enterkeyhint="done">
-                <button type="submit" class="primary">Add</button></div>
-              <div id="q-preview" class="q-preview small muted">Type an amount and a word or two. ${couple() ? `Add a name (“@${esc(N(1))}”) to log for them.` : ''}</div>
-              <div class="chips" role="group" aria-label="Budget items">${chipIds.map(id => `<button type="button" class="chip-btn${S.qCategory === id ? ' on' : ''}" data-action="q-chip" data-id="${id}">${esc(itemName(id))}</button>`).join('')}</div>
-              <div class="actions">
-                ${couple() ? `<div class="seg" role="radiogroup" aria-label="Paid by">${[0, 1].map(i => `<label><input type="radio" name="q-by" value="${i ? 'b' : 'a'}" ${getBy() === (i ? 'b' : 'a') ? 'checked' : ''}><span>${esc(N(i))}</span></label>`).join('')}</div>` : ''}
-                <label class="btn scan-btn" for="r-file">Scan receipt</label>
-                <input id="r-file" type="file" accept="image/*" capture="environment" hidden>
-              </div>
-              <div id="r-panel" hidden></div>
-            </form>
             <div class="card"><div class="card-head"><h2>Recent</h2><p>${sm.count} this month</p></div>${slot('recent', 'table-wrap')}</div>
           </div>
           <div class="stack">
@@ -1148,14 +1174,14 @@
     charts() {
       const ds = daysData();
       const lbl = ds.days.map(d => String(d.day));
-      const col = { essential: cssVar('--s1'), lifestyle: cssVar('--s3'), flexible: cssVar('--s7') };
+      const col = { essential: cssVar('--s2'), lifestyle: cssVar('--s3'), flexible: cssVar('--s7') };
       drawChart('ch-days', {
         type: 'bar',
         data: { labels: lbl, datasets: [
           ...['essential', 'lifestyle', 'flexible'].map(k => ({ type: 'bar', label: FP.EXPENSE_TYPES[k].label, data: ds.days.map(d => (d.future ? null : d.byType[k] || null)), backgroundColor: col[k], stack: 'day', yAxisID: 'y', borderRadius: 2, maxBarThickness: 22, order: 2 })),
           { type: 'line', label: 'Daily budget', data: ds.days.map(() => Math.round(ds.perDay)), borderColor: cssVar('--ink-2') || '#888', borderWidth: 1.5, borderDash: [6, 5], pointRadius: 0, yAxisID: 'y', order: 1 },
-          { type: 'line', label: 'Running total', data: ds.days.map(d => d.cumulative), borderColor: cssVar('--s2'), backgroundColor: cssVar('--s2'), borderWidth: 2, pointRadius: 0, tension: 0.2, yAxisID: 'y2', order: 0 },
-          { type: 'line', label: 'Even pace', data: ds.days.map(d => d.pace), borderColor: hexA(cssVar('--s2'), 0.45), borderWidth: 1.5, borderDash: [3, 4], pointRadius: 0, yAxisID: 'y2', order: 0 }
+          { type: 'line', label: 'Running total', data: ds.days.map(d => d.cumulative), borderColor: cssVar('--s1'), backgroundColor: cssVar('--s1'), borderWidth: 2, pointRadius: 0, tension: 0.2, yAxisID: 'y2', order: 0 },
+          { type: 'line', label: 'Even pace', data: ds.days.map(d => d.pace), borderColor: hexA(cssVar('--s1'), 0.45), borderWidth: 1.5, borderDash: [3, 4], pointRadius: 0, yAxisID: 'y2', order: 0 }
         ] },
         options: {
           interaction: { mode: 'index', intersect: false },
@@ -1748,7 +1774,7 @@
       const at = y => xs.getPixelForValue(chart.data.labels.indexOf(y));
       const c = chart.ctx;
       c.save();
-      c.font = `600 10px ${cssVar('--font-body')}`;
+      c.font = `600 12px ${cssVar('--font-body')}`;
       for (const b of opts.bands) {
         const i0 = chart.data.labels.indexOf(b.from), i1 = chart.data.labels.indexOf(b.to);
         if (i0 < 0) continue;
@@ -1784,7 +1810,7 @@
       c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom); c.stroke();
       c.setLineDash([]);
       c.fillStyle = cssVar('--ink-2');
-      c.font = `500 11px ${cssVar('--font-body')}`;
+      c.font = `500 12px ${cssVar('--font-body')}`;
       c.fillText('Retire', x + 5, top + 12);
       c.restore();
     }
@@ -1798,8 +1824,21 @@
     }
     const el = document.getElementById(id);
     if (!el) return;
+    // Nothing but zeros: say so, instead of drawing empty axes.
+    const vals = config.data.datasets.flatMap(d => d.data || []).map(v => (v && typeof v === 'object' ? v.y : v)).filter(v => v != null && isFinite(v));
+    let ph = el.parentElement.querySelector('.empty-chart');
+    if (!vals.some(v => Math.abs(v) >= 1)) {
+      if (S.charts[id]) { S.charts[id].destroy(); delete S.charts[id]; }
+      el.hidden = true;
+      if (!ph) { ph = document.createElement('p'); ph.className = 'empty-chart'; el.parentElement.appendChild(ph); }
+      ph.textContent = config.emptyText || 'Nothing to chart yet. Add your pay on Income & tax and your spending on Budget.';
+      return;
+    }
+    el.hidden = false;
+    if (ph) ph.remove();
     Chart.defaults.color = cssVar('--ink-2');
     Chart.defaults.font.family = cssVar('--font-body');
+    Chart.defaults.font.size = 12;
     Chart.defaults.borderColor = cssVar('--grid');
     if (S.charts[id] && S.charts[id].canvas === el) {
       const ch = S.charts[id];
@@ -2028,6 +2067,7 @@
     const pw = (document.getElementById(`up-pw-${b.dataset.k}`) || {}).value;
     if (u && u.file && pw) uploadOne(u, pw);
   });
+  app.addEventListener('keydown', e => { const k = e.target.dataset && e.target.dataset.keyclick; if (k && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const f = document.getElementById(k); if (f) f.click(); } });
   app.addEventListener('keydown', e => { if (e.key === 'Enter' && /^up-pw-/.test(e.target.id || '')) { e.preventDefault(); const b = e.target.parentElement.querySelector('button'); if (b) b.click(); } });
   for (const ev of ['dragenter', 'dragover']) app.addEventListener(ev, e => { const d = e.target.closest && e.target.closest('#up-drop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
   app.addEventListener('dragleave', e => { const d = e.target.closest && e.target.closest('#up-drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
@@ -2039,7 +2079,46 @@
       const fn = view.slots && view.slots[el.dataset.slot];
       if (fn) el.innerHTML = fn(ctx);
     }
+    stackTables(app);
     if (view.charts) view.charts(ctx);
+  }
+
+  // Twelve pages in five sections: the top bar (a bottom bar on phones) picks the section,
+  // the row under it picks the page.
+  const GROUPS = [
+    ['overview', [['overview', 'Overview']]],
+    ['spend', [['spend', 'Spend']]],
+    ['money', [['income', 'Income & tax'], ['budget', 'Budget'], ['accounts', 'Accounts']]],
+    ['plan', [['plan', 'Plan'], ['goals', 'Goals'], ['future', 'Future'], ['roadmap', 'Roadmap']]],
+    ['track', [['monitor', 'Monitor'], ['invest', 'Investments'], ['tools', 'Tools']]]
+  ];
+  function renderNav() {
+    const g = GROUPS.find(([, pages]) => pages.some(([k]) => k === S.tab)) || GROUPS[0];
+    document.querySelectorAll('#tabs a').forEach(a => {
+      if (a.dataset.group === g[0]) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+    const bar = document.getElementById('subtabs-bar');
+    const sub = document.getElementById('subtabs');
+    if (!bar || !sub) return;
+    bar.hidden = g[1].length < 2;
+    sub.innerHTML = g[1].map(([k, l]) => `<a href="#${k}"${k === S.tab ? ' aria-current="page"' : ''}>${esc(l)}</a>`).join('');
+    const cur = sub.querySelector('[aria-current]');
+    if (cur && sub.scrollWidth > sub.clientWidth) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  // Phones: tables with four or more columns stack into label / value rows (CSS does the layout).
+  function stackTables(root) {
+    for (const t of root.querySelectorAll('table')) {
+      const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+      const first = t.querySelector('tbody tr');
+      const cols = heads.length || (first ? first.children.length : 0);
+      if (cols < 4) continue;
+      t.classList.add('stackable');
+      if (!heads.length) continue;
+      for (const tr of t.querySelectorAll('tbody tr, tfoot tr')) {
+        [...tr.children].forEach((td, i) => { if (heads[i] && !td.hasAttribute('colspan')) td.dataset.label = heads[i]; });
+      }
+    }
   }
 
   function render() {
@@ -2047,11 +2126,20 @@
     fid = 0;
     for (const k of Object.keys(S.charts)) { S.charts[k].destroy(); delete S.charts[k]; }
     const ctx = compute();
+    // Projections from a blank sheet would only show zeros and false 100% odds.
+    const NEEDS_PAY = { future: ['Future', 'A year-by-year projection of your plan against your current path.'], roadmap: ['Roadmap', 'Life stages, big purchases and when work becomes optional.'] };
+    if (NEEDS_PAY[S.tab] && !S.state.isExample && !(ctx.cur.tax.takeHome > 0)) {
+      const [title, what] = NEEDS_PAY[S.tab];
+      app.innerHTML = `<div class="page-head"><h1>${title}</h1><p>${what}</p></div>
+        <div class="card"><p class="empty-chart">This needs your pay first. Add it on Income &amp; tax, then come back.</p>
+        <div class="actions"><a class="btn primary" href="#income">Open Income &amp; tax</a><a class="btn" href="#overview">See the setup steps</a></div></div>`;
+      renderNav();
+      document.getElementById('juris').textContent = `${J()} · ${FP.RULES[J()].currency}`;
+      return;
+    }
     app.innerHTML = view.render(ctx);
     fillSlots(view, ctx);
-    document.querySelectorAll('#tabs a').forEach(a => {
-      if (a.dataset.tab === S.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-    });
+    renderNav();
     const r = FP.RULES[J()];
     document.getElementById('juris').textContent = `${J()} · ${r.currency}`;
   }
@@ -2071,12 +2159,51 @@
   }
 
   /* ---------- events ---------- */
+  // Inline errors: the message sits under the field, the field is marked aria-invalid,
+  // and the last valid value stays in the plan until the input is fixed.
+  function fieldError(el, msg) {
+    if (!el) return;
+    const host = el.closest('.affix, .quick-row, .link-row, .goal-add') || el;
+    const id = el.dataset.errId || (el.dataset.errId = `${el.id || 'e' + Math.random().toString(36).slice(2, 8)}-err`);
+    let box = document.getElementById(id);
+    if (!msg) {
+      el.removeAttribute('aria-invalid');
+      if (box) box.remove();
+      const d = (el.getAttribute('aria-describedby') || '').split(' ').filter(x => x && x !== id).join(' ');
+      if (d) el.setAttribute('aria-describedby', d); else el.removeAttribute('aria-describedby');
+      return;
+    }
+    if (!box) {
+      box = document.createElement('span');
+      box.className = 'err'; box.id = id;
+      host.insertAdjacentElement('afterend', box);
+      el.setAttribute('aria-describedby', `${el.getAttribute('aria-describedby') || ''} ${id}`.trim());
+    }
+    box.textContent = msg;
+    el.setAttribute('aria-invalid', 'true');
+  }
+  const MAX_AMOUNT = 1e10;
+  const fmtLimit = (n, kind) => (kind === 'pct' ? `${n}%` : Math.abs(n) >= 1000 ? Number(n).toLocaleString('en') : String(n));
+  // Returns the parsed value, or undefined when the input is invalid (the error is shown inline).
   function readValue(el) {
     const kind = el.dataset.kind;
     if (kind === 'bool') return el.checked;
     if (kind === 'num' || kind === 'pct' || kind === 'm12') {
-      const v = parseFloat(el.value);
-      const n = isFinite(v) ? v : 0;
+      if (el.type === 'range') return parseFloat(el.value);
+      const raw = el.value.trim();
+      let msg = '';
+      const v = parseFloat(raw);
+      if (raw === '' && el.validity && el.validity.badInput) msg = 'Enter a number, like 45000';
+      else if (raw !== '' && !isFinite(v)) msg = 'Enter a number, like 45000';
+      else if (raw !== '') {
+        const min = el.min !== '' ? +el.min : null;
+        const max = el.max !== '' ? +el.max : (kind === 'pct' ? null : MAX_AMOUNT);
+        if (min != null && v < min) msg = min === 0 ? 'Can\'t be negative' : `Use ${fmtLimit(min, kind)} or more`;
+        else if (max != null && v > max) msg = max === MAX_AMOUNT ? 'That looks too large. Check the number of digits.' : `Use ${fmtLimit(max, kind)} or less`;
+      }
+      fieldError(el, msg);
+      if (msg) return undefined;
+      const n = raw === '' ? 0 : v;
       return kind === 'pct' ? n / 100 : kind === 'm12' ? n * 12 : n;
     }
     return el.value;
@@ -2086,7 +2213,9 @@
     const el = e.target;
     if (el.dataset.path || el.dataset.list) S.state.isExample = false;
     if (el.dataset.path) {
-      set(el.dataset.path, readValue(el));
+      const val = readValue(el);
+      if (val === undefined) return;
+      set(el.dataset.path, val);
       if (el.type === 'range') {
         const out = el.parentElement.querySelector('output');
         if (out) out.textContent = fmtSlider(+el.value, el.dataset.fmt);
@@ -2100,11 +2229,15 @@
     } else if (el.dataset.list) {
       const item = S.state[el.dataset.list].find(x => x.id === el.dataset.id);
       if (!item) return;
-      item[el.dataset.field] = el.dataset.kind ? readValue(el) : el.value;
+      const val = el.dataset.kind ? readValue(el) : el.value;
+      if (val === undefined) return;
+      item[el.dataset.field] = val;
       update();
     }
   }
   app.addEventListener('input', onEdit);
+  // Form fields outside the plan (log, goal, check-in) clear their error as soon as you type.
+  app.addEventListener('input', e => { const t = e.target; if (t.getAttribute && t.getAttribute('aria-invalid') && !t.dataset.path && !t.dataset.list) fieldError(t, ''); });
   app.addEventListener('input', e => {
     if (e.target.id !== 'q-text') return;
     const el = document.getElementById('q-preview');
@@ -2230,7 +2363,7 @@
     if (a === 'goal-add') {
       const el = document.getElementById(`ga-${btn.dataset.id}`);
       const amt = parseFloat(el && el.value);
-      if (!amt) { toast('Enter an amount (negative to take money out)'); return; }
+      if (!amt) { fieldError(el, 'Enter an amount (negative to take money out)'); if (el) el.focus(); return; }
       const r = FP.addToGoal(st, btn.dataset.id, amt, { by: getBy(), source: 'app' });
       st.isExample = false;
       commit(true);
@@ -2247,7 +2380,7 @@
     if (a === 'goal-read-link') {
       const el = document.getElementById('g-url'), hint = document.getElementById('g-url-hint');
       let url = el.value.trim();
-      if (!url) { toast('Paste a product link first'); return; }
+      if (!url) { fieldError(el, 'Paste a product link first'); el.focus(); return; }
       if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
       if (!(FP.syncState && FP.syncState.on && FP.syncProduct)) { hint.textContent = 'Reading prices needs the bot: open this page from your /link, or paste the link in Discord. You can still type the price; the link is saved.'; return; }
       btn.disabled = true; hint.textContent = 'Reading the listing…';
@@ -2319,7 +2452,7 @@
     if (a === 'r-cancel') { const p = document.getElementById('r-panel'); if (p) { p.hidden = true; p.innerHTML = ''; } }
     if (a === 'r-save') {
       const amount = parseFloat(document.getElementById('r-amount').value);
-      if (!(amount > 0)) { toast('Enter the total first'); return; }
+      if (!(amount > 0)) { const ra = document.getElementById('r-amount'); fieldError(ra, 'Enter the total first'); ra.focus(); return; }
       const tx = FP.addTransaction(st, { amount, date: document.getElementById('r-date').value || todayISO(), expenseId: document.getElementById('r-item').value || null,
         note: document.getElementById('r-merchant').value.trim(), by: getBy(), source: 'receipt' });
       afterLog(tx);
@@ -2349,7 +2482,7 @@
     if (e.target.id === 'watch-form') {
       e.preventDefault();
       const sym = document.getElementById('watch-sym').value.trim().toUpperCase().replace(/^PSE:/, '');
-      if (!/^[\^A-Z0-9.=\-]{1,20}$/.test(sym)) { toast('Type a symbol like BDO, VOO or AAPL'); return; }
+      if (!/^[\^A-Z0-9.=\-]{1,20}$/.test(sym)) { const ws = document.getElementById('watch-sym'); fieldError(ws, 'Type a symbol like BDO, VOO or AAPL'); ws.focus(); return; }
       if (!INV().watchlist.map(x => x.toUpperCase()).includes(sym)) INV().watchlist.push(sym);
       S.investSel = sym; commit(true); ensureMarket(true);
       return;
@@ -2358,7 +2491,7 @@
       e.preventDefault();
       const sym = document.getElementById('h-sym').value.trim().toUpperCase().replace(/^PSE:/, '');
       const shares = parseFloat(document.getElementById('h-shares').value);
-      if (!sym || !(shares > 0)) { toast('Symbol and number of shares'); return; }
+      if (!sym || !(shares > 0)) { const he = document.getElementById(sym ? 'h-shares' : 'h-sym'); fieldError(he, sym ? 'Enter how many shares' : 'Enter a symbol'); he.focus(); return; }
       const ow = document.getElementById('h-owner');
       INV().holdings.push({ id: FP.newId(), symbol: sym, shares, cost: parseFloat(document.getElementById('h-cost').value) || 0, owner: ow ? ow.value : 'joint' });
       commit(true); ensureMarket(true);
@@ -2368,7 +2501,8 @@
       e.preventDefault();
       const input = document.getElementById('q-text');
       const q = quickPreview(input.value);
-      if (!(q.amount > 0)) { toast('Start with an amount, like “12.50 lunch”'); return; }
+      if (!(q.amount > 0)) { fieldError(input, 'Start with an amount, like “12.50 lunch”'); input.focus(); return; }
+      fieldError(input, '');
       const tx = FP.addTransaction(S.state, { amount: q.amount, date: q.date, expenseId: q.expenseId, by: q.by, note: q.note, source: 'quick' });
       S.qCategory = null;
       afterLog(tx);
@@ -2378,7 +2512,9 @@
       e.preventDefault();
       const name = document.getElementById('g-name').value.trim();
       const target = parseFloat(document.getElementById('g-target').value);
-      if (!name || !(target > 0)) { toast('Give the goal a name and a target'); return; }
+      fieldError(document.getElementById('g-name'), name ? '' : 'Give the goal a name');
+      fieldError(document.getElementById('g-target'), target > 0 ? '' : 'Enter a target above zero');
+      if (!name || !(target > 0)) { document.getElementById(name ? 'g-target' : 'g-name').focus(); return; }
       const ownerEl = document.getElementById('g-owner');
       let url = document.getElementById('g-url').value.trim();
       if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
@@ -2397,7 +2533,7 @@
     e.preventDefault();
     const st = S.state;
     const date = document.getElementById('ck-date').value;
-    if (!/^\d{4}-\d{2}$/.test(date)) { toast('Pick a month for the check-in'); return; }
+    if (!/^\d{4}-\d{2}$/.test(date)) { const cd = document.getElementById('ck-date'); fieldError(cd, 'Pick a month for the check-in'); cd.focus(); return; }
     for (const a of st.accounts) {
       const el = document.getElementById(`ck-a-${a.id}`);
       if (el) a.balance = Math.max(0, parseFloat(el.value) || 0);
