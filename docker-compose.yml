@@ -1,0 +1,32 @@
+# Run Surplus on your own PC with Docker. Easiest: ./surplus-docker.sh (see docs/DOCKER.md).
+#   Data:     ~/SurplusData on your PC (survives rebuilds, updates and `docker compose down`)
+#   Settings: .env next to this file (Discord token etc., created by ./surplus-docker.sh)
+services:
+  surplus:
+    build: .
+    image: surplus:local
+    container_name: surplus
+    restart: unless-stopped
+    # Your own user id, so files in ~/SurplusData belong to you (surplus-docker.sh fills these in).
+    user: "${SURPLUS_UID:-1000}:${SURPLUS_GID:-1000}"
+    env_file: .env
+    environment:
+      DATA_FILE: /data/store.json
+      PORT: "8787"
+      LOCAL_URL: "http://localhost:${SURPLUS_PORT:-8787}"
+      LAN_URL: "${LAN_URL:-}"
+      DATA_SHOWN_AS: "${SURPLUS_DATA:-${HOME}/SurplusData}/store.json"
+    volumes:
+      # create_host_path: false -> if the folder is missing (say, its drive isn't mounted
+      # yet), the container doesn't start, rather than starting with no data.
+      - type: bind
+        source: "${SURPLUS_DATA:-${HOME}/SurplusData}"
+        target: /data
+        bind:
+          create_host_path: false
+    ports:
+      # Reachable from this PC and your home Wi-Fi. For this PC only: "127.0.0.1:${SURPLUS_PORT:-8787}:8787"
+      - "${SURPLUS_PORT:-8787}:8787"
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }

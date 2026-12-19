@@ -1,0 +1,53 @@
+# Render Blueprint: the Surplus Discord bot + your private, synced web app.
+# Render dashboard -> New -> Blueprint -> pick this repository. Full guide: docs/DEPLOY-RENDER.md
+services:
+  - type: web
+    name: surplus
+    runtime: docker
+    # A Discord bot must stay online and keep its data, so it needs a paid
+    # instance: free instances sleep after 15 minutes and can't have a disk.
+    plan: starter
+    # Closest Render region to the Philippines. Others: oregon, ohio, virginia, frankfurt.
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    disk:
+      name: surplus-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      # Optional: keep data in Supabase (free) instead of relying on the disk.
+      # See docs/SUPABASE.md. Leave both unset to use the disk.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      # Not secret: your Discord application's ID (General Information page)
+      - key: DISCORD_APP_ID
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Optional: comma-separated Discord user IDs allowed to use the bot
+      - key: ALLOWED_USERS
+        sync: false
+      - key: TZ_NAME
+        value: Asia/Manila
+      # Reminders, alerts and receipt photos all use this channel
+      - key: NOTIFY_CHANNEL
+        value: financial-obligations
+      # Receipts are read with OCR on the bot. "fallback" asks Claude only when OCR finds
+      # no total (needs ANTHROPIC_API_KEY); "off" never uses AI.
+      - key: RECEIPT_AI
+        value: fallback
+      # The secret in your private link. Render generates a random one.
+      - key: APP_KEY
+        generateValue: true
+      - key: DATA_FILE
+        value: /data/store.json
+      - key: PORT
+        value: "10000"

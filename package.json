@@ -1,0 +1,13 @@
+{
+  "name": "surplus-planner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Philippines personal finance planner for individuals and couples: payslip, taxes, contributions, savings plan, goals and spending.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "python3 -m http.server 8080",
+    "test:bot": "cd bot && npm test",
+    "bot": "cd bot && npm start"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Surplus Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preload" href="fonts/fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/montserrat-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#overview" aria-label="Surplus Planner home">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 18h18M5 18V11M10 18V7M15 18v-5M20 18V4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span>Surplus</span>
+    </a>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <a href="#overview" data-tab="overview">Overview</a>
+      <a href="#spend" data-tab="spend">Spend</a>
+      <a href="#income" data-tab="income">Income &amp; tax</a>
+      <a href="#budget" data-tab="budget">Budget</a>
+      <a href="#accounts" data-tab="accounts">Accounts</a>
+      <a href="#plan" data-tab="plan">Plan</a>
+      <a href="#goals" data-tab="goals">Goals</a>
+      <a href="#invest" data-tab="invest">Investments</a>
+      <a href="#future" data-tab="future">Future</a>
+      <a href="#roadmap" data-tab="roadmap">Roadmap</a>
+      <a href="#monitor" data-tab="monitor">Monitor</a>
+      <a href="#tools" data-tab="tools">Tools</a>
+    </nav>
+    <span class="juris" id="juris"></span>
+  </div>
+</header>
+<main id="app" class="wrap" tabindex="-1"></main>
+<footer class="wrap foot">
+  <p>Estimates for planning, not tax or investment advice. Income tax: TRAIN law rates (2023 onward). SSS, PhilHealth and Pag-IBIG: 2026 contribution tables. Figures follow taxcalculator.com.ph and taxcalculatorphilippines.com; check BIR, SSS, PhilHealth and Pag-IBIG before filing. Your data stays in this browser.</p>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/tax.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/projection.js"></script>
+<script src="js/spend.js"></script>
+<script src="js/goals.js"></script>
+<script src="js/strategy.js"></script>
+<script src="js/invest.js"></script>
+<script src="js/payslip.js"></script>
+<script src="js/statement.js"></script>
+<script src="js/roadmap.js"></script>
+<script src="js/data.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

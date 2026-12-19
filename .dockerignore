@@ -1,0 +1,9 @@
+.git
+dist
+bot/node_modules
+bot/data
+bot/.env
+**/*.test.js
+.env
+SurplusData
+*.md
