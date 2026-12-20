@@ -59,6 +59,16 @@ cd bot && npm ci && cd ..     # only needed for the bot and its tests
 
 The web app itself has no dependencies or build step.
 
+### Run as an app
+
+Surplus can open in its own window, with its own icon and taskbar button (PySide6 + Qt WebEngine):
+
+- **Linux (KDE and others):** `./install-app.sh` adds **Surplus** to the app menu and a `surplus` command (`--remove` takes them away; your data stays).
+- **Windows:** `powershell -ExecutionPolicy Bypass -File install-app.ps1` adds a Start menu shortcut.
+- **Without installing:** `./surplus.sh` or `surplus.bat`.
+
+The window uses the Surplus server if it is already running (for example `surplus.service` from `bot/install-linux.sh`) and signs in with your household key from the data file, so the Discord bot and your data stay exactly as they are. Otherwise it starts the server while the window is open and stops it on close. Only one window opens at a time, and it remembers its size and zoom.
+
 ## Usage
 
 ### Web app on its own

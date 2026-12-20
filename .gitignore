@@ -15,3 +15,6 @@ SurplusData/
 *.log
 .DS_Store
 Thumbs.db
+
+# Python environment made by install-app.ps1
+.venv/
